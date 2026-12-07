@@ -6,9 +6,9 @@ import net.minecraft.client.Minecraft;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * Everything is also controllable from Mod Menu (Mods -> Debris Bot -> Configure).
+ * Everything is controllable from Mod Menu (Mods -> Debris Bot -> Configure).
  * Quick key: K toggles the miner (only while no screen is open).
- * Auto-totem and the nearby-player log-off run by themselves.
+ * Auto-totem, shulker restock and the nearby-player log-off run by themselves.
  */
 public class DebrisBot implements ClientModInitializer {
     static final DebrisMiner MINER = new DebrisMiner();
@@ -22,6 +22,7 @@ public class DebrisBot implements ClientModInitializer {
     public void onInitializeClient() {
         Config.load();
         EspRenderer.init();
+        ClientTickEvents.START_CLIENT_TICK.register(Freecam::startTick);
         ClientTickEvents.END_CLIENT_TICK.register(this::onTick);
     }
 
@@ -30,12 +31,14 @@ public class DebrisBot implements ClientModInitializer {
             MINER.reset(mc);
             DebrisTracker.clear();
             logout.tick(mc, MINER); // resets its flag
+            ShulkerRestock.tick(mc); // resets its state
             return;
         }
 
         // 1. safety first
         logout.tick(mc, MINER);
         totem.tick(mc);
+        ShulkerRestock.tick(mc);
 
         // 2. quick toggle key
         if (mc.screen == null) {
@@ -47,5 +50,8 @@ public class DebrisBot implements ClientModInitializer {
         // 3. find debris (needed by the ESP and by the miner), then act on it
         if (Config.esp || Config.tracers || MINER.enabled) DebrisTracker.tick(mc);
         MINER.tick(mc);
+
+        // 4. freecam remembers where the bot left your rotation
+        Freecam.endTick(mc);
     }
 }
